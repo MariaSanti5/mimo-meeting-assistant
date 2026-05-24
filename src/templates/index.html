@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📋 AI Meeting Assistant</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:linear-gradient(135deg,#11998e 0%,#38ef7d 100%);min-height:100vh;padding:20px}
+.container{max-width:900px;margin:0 auto}
+h1{color:#fff;text-align:center;font-size:2.2em;margin-bottom:10px}
+.subtitle{color:rgba(255,255,255,.85);text-align:center;margin-bottom:30px}
+.card{background:#fff;border-radius:16px;padding:30px;margin-bottom:20px;box-shadow:0 10px 40px rgba(0,0,0,.15)}
+label{display:block;font-weight:600;margin-bottom:6px;color:#333}
+textarea{width:100%;padding:12px;border:2px solid #e2e8f0;border-radius:10px;font-size:15px;resize:vertical;min-height:200px}
+textarea:focus{outline:none;border-color:#11998e}
+.btn{background:linear-gradient(135deg,#11998e,#38ef7d);color:#fff;border:none;padding:14px 28px;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;width:100%;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}
+.result{background:#f0fdf4;border-radius:12px;padding:20px;margin-top:20px;border-left:4px solid #11998e}
+.result h3{color:#11998e;margin-bottom:10px}
+.result pre{white-space:pre-wrap;font-family:inherit;line-height:1.6}
+.actions-list{list-style:none;padding:0}
+.actions-list li{padding:10px;margin:6px 0;background:#fff;border-radius:8px;border:1px solid #d1fae5;display:flex;align-items:center;gap:10px}
+.actions-list li .priority{padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700}
+.p-high{background:#fee2e2;color:#991b1b}
+.p-medium{background:#fef3c7;color:#92400e}
+.p-low{background:#dbeafe;color:#1e40af}
+.loading{text-align:center;padding:30px;color:#11998e;font-size:1.1em}
+.hidden{display:none}
+.tabs{display:flex;gap:8px;margin-bottom:15px}
+.tab{padding:8px 16px;border-radius:8px;background:#f1f5f9;border:none;cursor:pointer;font-weight:500}
+.tab.active{background:linear-gradient(135deg,#11998e,#38ef7d);color:#fff}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>📋 AI Meeting Assistant</h1>
+<p class="subtitle">Powered by MiMo V2.5 — Extract insights from meeting transcripts</p>
+<div class="card">
+<label>Paste Meeting Transcript</label>
+<textarea id="transcript" placeholder="Paste your meeting transcript here...&#10;&#10;Alice: Let's start with the Q3 review...&#10;Bob: I think we should focus on retention...&#10;Alice: Agreed, let's assign that to Bob by Friday."></textarea>
+<div class="tabs" style="margin-top:15px">
+<button class="tab active" data-mode="analyze">📊 Full Analysis</button>
+<button class="tab" data-mode="actions">✅ Action Items</button>
+<button class="tab" data-mode="summary">📝 Summary</button>
+</div>
+<button class="btn" onclick="analyze()">🔍 Analyze Transcript</button>
+<div id="result" class="result hidden"></div>
+<div id="loading" class="loading hidden">⏳ Analyzing transcript...</div>
+</div>
+</div>
+<script>
+let mode='analyze';
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));t.classList.add('active');mode=t.dataset.mode;
+}));
+async function analyze(){
+const t=document.getElementById('transcript').value;
+if(!t.trim()){alert('Please paste a transcript');return;}
+document.getElementById('loading').classList.remove('hidden');
+document.getElementById('result').classList.add('hidden');
+try{
+const endpoint=mode==='analyze'?'/api/analyze':mode==='actions'?'/api/analyze':'/api/analyze';
+const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({transcript:t,mode:mode})});
+const data=await res.json();
+const el=document.getElementById('result');
+if(mode==='summary'){el.innerHTML='<h3>📝 Meeting Summary</h3><pre>'+data.summary+'</pre>';}
+else if(mode==='actions'){
+const items=data.action_items||[];
+el.innerHTML='<h3>✅ Action Items</h3><ul class="actions-list">'+items.map(a=>`<li><span class="priority p-${a.priority||'medium'}">${(a.priority||'medium').toUpperCase()}</span><span>${a.task||'Task'} — <strong>${a.owner||'TBD'}</strong> | Due: ${a.deadline||'TBD'}</span></li>`).join('')+'</ul>';
+}else{
+el.innerHTML=`<h3>📊 Full Analysis</h3><h4>Summary</h4><pre>${data.summary||''}</pre><h4 style="margin-top:15px">Action Items</h4><ul class="actions-list">${(data.action_items||[]).map(a=>`<li><span class="priority p-${a.priority||'medium'}">${(a.priority||'medium').toUpperCase()}</span>${a.task} — ${a.owner||'TBD'}</li>`).join('')}</ul><h4 style="margin-top:15px">Decisions</h4><pre>${(data.decisions||[]).map(d=>`• ${d.decision||d}`).join('\\n')}</pre>`;
+}
+el.classList.remove('hidden');
+}catch(e){alert('Error: '+e.message);}
+finally{document.getElementById('loading').classList.add('hidden');}
+}
+</script>
+</body>
+</html>
